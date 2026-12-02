@@ -1,0 +1,10 @@
+{
+  "name": "def-coffer-runner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads the DeF Coffer board every 30 minutes and sends it to the DeF Darkness Falls web app",
+  "dependencies": {
+    "playwright": "1.49.1"
+  }
+}
