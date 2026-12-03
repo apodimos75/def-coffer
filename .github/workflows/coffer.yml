@@ -28,3 +28,4 @@ jobs:
           COFFER_PASSWORD: ${{ secrets.COFFER_PASSWORD }}
           APPS_SCRIPT_URL: ${{ secrets.APPS_SCRIPT_URL }}
           LIVE_KEY: ${{ secrets.LIVE_KEY }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
