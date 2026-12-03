@@ -2,7 +2,9 @@ name: coffer-live
 
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    # more attempts during the Discord window (14:00-20:00 Athens), odd minutes because GitHub is busiest at :00 and :30
+    - cron: '7,22,37,52 12-17 * * *'
+    - cron: '17,47 0-11,18-23 * * *'
   workflow_dispatch:
 
 concurrency:
