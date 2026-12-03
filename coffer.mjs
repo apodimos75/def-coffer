@@ -74,9 +74,26 @@ async function postDiscord(payload) {
   throw new Error('Discord kept rate-limiting');
 }
 
-async function ack(slot, fail) {
-  const res = await fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: KEY, ack: slot, fail: fail || undefined }), redirect: 'follow' });
+async function ack(slot, fail, ids) {
+  const res = await fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: KEY, ack: slot || undefined, fail: fail || undefined, ackq: ids || undefined }), redirect: 'follow' });
   await res.text();
+}
+
+// messages queued from the site's Discord button (when Discord refused the Apps Script directly)
+async function flushQueue(queue) {
+  if (!queue || !queue.length || !DISCORD) return;
+  const done = [];
+  for (const item of queue) {
+    try {
+      await postDiscord(item.p);
+      done.push(item.id);
+      await new Promise((x) => setTimeout(x, 1500));
+    } catch (e) {
+      console.error('Queued Discord message failed: ' + e.message);
+      break;
+    }
+  }
+  if (done.length) { await ack(null, null, done); console.log('Posted ' + done.length + ' queued Discord message(s)'); }
 }
 
 let lastErr;
@@ -94,6 +111,7 @@ for (let attempt = 1; attempt <= 3; attempt++) {
         catch (de) { console.error('Discord post failed: ' + de.message); await ack(r.slot, de.message).catch(() => {}); }
       }
     }
+    await flushQueue(r.queue);
     console.log('OK - rows:', snap.rows.length, 'events:', snap.events.length, 'running event:', r.active, 'discord posted:', r.posted, r.err ? ('(discord error: ' + r.err + ')') : '');
     process.exit(0);
   } catch (e) {
