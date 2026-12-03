@@ -10,6 +10,7 @@ const COFFER = process.env.COFFER_URL || 'https://nexusportal.voltron.me/def/cof
 const PASS = process.env.COFFER_PASSWORD;
 const HOOK = process.env.APPS_SCRIPT_URL;
 const KEY = process.env.LIVE_KEY;
+const DISCORD = process.env.DISCORD_WEBHOOK || '';
 if (!PASS || !HOOK || !KEY) {
   console.error('Missing COFFER_PASSWORD, APPS_SCRIPT_URL or LIVE_KEY');
   process.exit(1);
@@ -57,6 +58,27 @@ async function push(snap) {
   return j;
 }
 
+async function postDiscord(payload) {
+  for (let i = 1; i <= 4; i++) {
+    const r = await fetch(DISCORD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (r.status >= 200 && r.status < 300) return;
+    if (r.status === 429) {
+      let wait = 5;
+      try { wait = Number((await r.json()).retry_after) || 5; } catch (e) {}
+      if (wait > 60) throw new Error('Discord rate limit, retry in ' + Math.ceil(wait) + 's');
+      await new Promise((x) => setTimeout(x, Math.ceil(wait * 1000) + 500));
+      continue;
+    }
+    throw new Error('Discord returned HTTP ' + r.status);
+  }
+  throw new Error('Discord kept rate-limiting');
+}
+
+async function ack(slot, fail) {
+  const res = await fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: KEY, ack: slot, fail: fail || undefined }), redirect: 'follow' });
+  await res.text();
+}
+
 let lastErr;
 for (let attempt = 1; attempt <= 3; attempt++) {
   try {
@@ -65,6 +87,13 @@ for (let attempt = 1; attempt <= 3; attempt++) {
       throw new Error('Snapshot looks wrong: ' + (snap.rows ? snap.rows.length : 0) + ' rows, ' + (snap.events ? snap.events.length : 0) + ' events');
     }
     const r = await push(snap);
+    if (r.discord) {
+      if (!DISCORD) console.error('Apps Script asked for a Discord post, but the DISCORD_WEBHOOK secret is not set');
+      else {
+        try { await postDiscord(r.discord); await ack(r.slot); console.log('Discord message posted from the runner'); }
+        catch (de) { console.error('Discord post failed: ' + de.message); await ack(r.slot, de.message).catch(() => {}); }
+      }
+    }
     console.log('OK - rows:', snap.rows.length, 'events:', snap.events.length, 'running event:', r.active, 'discord posted:', r.posted, r.err ? ('(discord error: ' + r.err + ')') : '');
     process.exit(0);
   } catch (e) {
