@@ -34,11 +34,17 @@
       const d = cells[ci].querySelector('div');
       return d ? num(d.textContent) : 0;
     };
+    // the small grey number under the crypt points is how many crypts were done
+    const val2 = (ci) => {
+      if (ci < 0 || !cells[ci]) return 0;
+      const ds = cells[ci].querySelectorAll('div');
+      return ds.length > 1 ? num(ds[1].textContent) : 0;
+    };
     rows.push({
       r: parseInt(rk, 10),
       n: lines[0],
       left: lines.slice(1).some((l) => /^left/i.test(l)),
-      tot: val(idx.total), cry: val(idx.crypts), epic: val(idx.epic),
+      tot: val(idx.total), cry: val(idx.crypts), cn: val2(idx.crypts), epic: val(idx.epic),
       dark: val(idx.dark), tri: val(idx.trials), rag: val(idx.rag), oth: val(idx.other),
       ev: leaves.map((l) => val(l.i))
     });
